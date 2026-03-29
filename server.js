@@ -10,7 +10,12 @@ dotenv.config();
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  allowedHeaders: ['Content-Type']
+}));
+
 app.use(express.json());
 
 mongoose.connect(process.env.MONGO_URI)
@@ -30,6 +35,10 @@ const transporter = nodemailer.createTransport({
   }
 });
 
+app.get('/', (req, res) => {
+  res.send('DoDaily Backend Running');
+});
+
 app.post('/api/reminders', async (req, res) => {
   try {
     const { title, email, reminderTime } = req.body;
@@ -46,6 +55,7 @@ app.post('/api/reminders', async (req, res) => {
       message: 'Reminder saved successfully'
     });
   } catch (error) {
+    console.log(error);
     res.status(500).json({ message: error.message });
   }
 });
@@ -62,15 +72,15 @@ cron.schedule('* * * * *', async () => {
 
   for (const reminder of reminders) {
     try {
+      reminder.sent = true;
+      await reminder.save();
+
       await transporter.sendMail({
-       from: '"DoDaily Reminder" <gaddelikhitasree@gmail.com>',
+        from: '"DoDaily Reminder" <gaddelikhitasree@gmail.com>',
         to: reminder.email,
         subject: 'Reminder Notification',
         text: `Reminder: ${reminder.title}`
       });
-
-      reminder.sent = true;
-      await reminder.save();
 
       console.log(`Email sent to ${reminder.email}`);
     } catch (error) {
@@ -79,6 +89,8 @@ cron.schedule('* * * * *', async () => {
   }
 });
 
-app.listen(5000, () => {
-  console.log('Server running on port 5000');
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
